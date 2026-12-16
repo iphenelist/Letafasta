@@ -128,7 +128,7 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // User account section
+            // User account header
             profileAsync.whenData((profile) {
               final name = profile?['full_name'] as String? ?? '—';
               final email = ref.watch(authStateProvider).value?.session?.user.email ?? '—';
@@ -146,14 +146,7 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
                   const SizedBox(height: 8),
                   Center(child: Text(name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                   Center(child: Text(email, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary))),
-                  const SizedBox(height: 8),
-                  ListTile(
-                    leading: const Icon(Icons.logout, color: Colors.red),
-                    title: const Text('Log out', style: TextStyle(color: Colors.red)),
-                    onTap: _logout,
-                  ),
-                  const Divider(),
-                  const SizedBox(height: 8),
+                  const Divider(height: 24),
                 ],
               );
             }).value ?? const SizedBox.shrink(),
@@ -222,6 +215,12 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
               child: _loading
                   ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Text('Save profile'),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              leading: const Icon(Icons.logout, color: Colors.red),
+              title: const Text('Log out', style: TextStyle(color: Colors.red)),
+              onTap: _logout,
             ),
           ],
         ),
