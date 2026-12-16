@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/supabase/supabase_client.dart';
 import '../data/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/snackbar.dart';
@@ -37,7 +38,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         password: _passwordCtrl.text,
       );
       if (!mounted) return;
-      final profile = await ref.read(currentProfileProvider.future);
+      // Fetch profile directly — avoids a Riverpod timing issue where
+      // currentProfileProvider hasn't re-run yet after the signedIn stream event.
+      final uid = supabase.auth.currentUser?.id;
+      Map<String, dynamic>? profile;
+      if (uid != null) {
+        profile = await supabase
+            .from('profiles').select().eq('id', uid).maybeSingle();
+      }
       if (!mounted) return;
       switch (profile?['role'] as String?) {
         case 'shop':   context.go('/shop'); break;

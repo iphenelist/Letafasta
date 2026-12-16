@@ -4,7 +4,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../data/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -32,21 +31,20 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     Future.delayed(const Duration(seconds: 2), _navigate);
   }
 
-  void _navigate() {
+  Future<void> _navigate() async {
     if (!mounted) return;
-    final session = Supabase.instance.client.auth.currentSession;
-    if (session == null) {
-      context.go('/login');
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) {
+      if (mounted) context.go('/login');
       return;
     }
-    final profile = ref.read(currentProfileProvider).value;
-    if (profile == null) {
-      context.go('/login');
-      return;
-    }
-    switch (profile['role'] as String?) {
-      case 'shop':   context.go('/shop');
-      case 'driver': context.go('/driver');
+    // Fetch profile directly — avoids a Riverpod timing race on cold start.
+    final profile = await Supabase.instance.client
+        .from('profiles').select().eq('id', uid).maybeSingle();
+    if (!mounted) return;
+    switch (profile?['role'] as String?) {
+      case 'shop':   context.go('/shop'); break;
+      case 'driver': context.go('/driver'); break;
       default:       context.go('/customer');
     }
   }
