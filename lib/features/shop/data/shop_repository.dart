@@ -32,7 +32,8 @@ class ShopRepository {
 
   Future<void> upsertItem(Map<String, dynamic> data) async {
     final shop = await fetchMyShop();
-    await supabase.from('items').upsert({'shop_id': shop!['id'], ...data});
+    if (shop == null) throw Exception('Set up your shop profile before adding items.');
+    await supabase.from('items').upsert({'shop_id': shop['id'], ...data});
   }
 
   Future<void> deleteItem(String itemId) async {
