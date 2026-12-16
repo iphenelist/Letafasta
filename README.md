@@ -1,6 +1,13 @@
 # Letafasta
 
-> A delivery marketplace built for Tanzania — connecting customers, local shops, and drivers in real time.
+<p align="center">
+  <img src="assets/images/app_icon.png" alt="Letafasta Logo" width="120" />
+</p>
+
+<p align="center">
+  <strong>A delivery marketplace built for Tanzania</strong><br/>
+  Connecting customers, local shops, and drivers in real time.
+</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter" />
