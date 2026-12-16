@@ -5,15 +5,18 @@ import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../data/customer_repository.dart';
+import '../domain/cart_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/currency.dart';
+import '../../../core/utils/snackbar.dart';
 
 final _searchProvider = StateProvider<String>((_) => '');
 final _categoryProvider = StateProvider<String?>((_) => null);
 
-final _shopsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
+final _itemsFeedProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
   final search = ref.watch(_searchProvider);
   final category = ref.watch(_categoryProvider);
-  return ref.read(customerRepoProvider).fetchShops(query: search, category: category);
+  return ref.read(customerRepoProvider).fetchAllItems(query: search, category: category);
 });
 
 const _categories = ['Food', 'Groceries', 'Electronics', 'Pharmacy', 'Fashion', 'Other'];
@@ -23,15 +26,13 @@ class CustomerHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final shopsAsync = ref.watch(_shopsProvider);
+    final itemsAsync = ref.watch(_itemsFeedProvider);
     final selectedCategory = ref.watch(_categoryProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Letafasta', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
-        actions: [
-          IconButton(icon: const Icon(Icons.search), onPressed: () {}),
-        ],
+        title: const Text('Letafasta',
+            style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
       ),
       body: CustomScrollView(
         slivers: [
@@ -41,7 +42,7 @@ class CustomerHomeScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 decoration: const InputDecoration(
-                  hintText: 'Search shops or items…',
+                  hintText: 'Search items…',
                   prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (v) => ref.read(_searchProvider.notifier).state = v,
@@ -72,24 +73,25 @@ class CustomerHomeScreen extends ConsumerWidget {
               ),
             ),
           ),
-          // Shops grid
-          shopsAsync.when(
+          // Items grid
+          itemsAsync.when(
             loading: () => SliverPadding(
               padding: const EdgeInsets.all(16),
               sliver: SliverGrid.count(
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.85,
-                children: List.generate(6, (_) => const _ShopCardSkeleton()),
+                childAspectRatio: 0.75,
+                children: List.generate(6, (_) => const _ItemCardSkeleton()),
               ),
             ),
             error: (e, _) => SliverFillRemaining(
-              child: Center(child: Text('Could not load shops.\n$e', textAlign: TextAlign.center)),
+              child: Center(
+                  child: Text('Could not load items.\n$e', textAlign: TextAlign.center)),
             ),
-            data: (shops) => shops.isEmpty
+            data: (items) => items.isEmpty
                 ? const SliverFillRemaining(
-                    child: Center(child: Text('No shops available right now.')),
+                    child: Center(child: Text('No items available right now.')),
                   )
                 : SliverPadding(
                     padding: const EdgeInsets.all(16),
@@ -97,10 +99,9 @@ class CustomerHomeScreen extends ConsumerWidget {
                       crossAxisCount: 2,
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      childAspectRatio: 0.85,
+                      childAspectRatio: 0.75,
                       children: [
-                        for (final shop in shops)
-                          _ShopCard(shop: shop),
+                        for (final item in items) _ItemCard(item: item),
                       ],
                     ),
                   ),
@@ -132,48 +133,100 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
-class _ShopCard extends StatelessWidget {
-  final Map<String, dynamic> shop;
-  const _ShopCard({required this.shop});
+class _ItemCard extends ConsumerWidget {
+  final Map<String, dynamic> item;
+  const _ItemCard({required this.item});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shop = item['shops'] as Map<String, dynamic>?;
     return GestureDetector(
-      onTap: () => context.push('/customer/shop/${shop['id']}'),
+      onTap: () => context.push('/customer/item/${item['id']}'),
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Photo
             Expanded(
-              child: shop['photo_url'] != null
+              child: item['photo_url'] != null
                   ? CachedNetworkImage(
-                      imageUrl: shop['photo_url'] as String,
+                      imageUrl: item['photo_url'] as String,
                       fit: BoxFit.cover,
                       width: double.infinity,
                       errorWidget: (_, __, ___) => const _PhotoPlaceholder(),
                     )
                   : const _PhotoPlaceholder(),
             ),
+            // Info
             Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(shop['name'] as String,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(
+                    item['name'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
                   const SizedBox(height: 2),
-                  Row(children: [
-                    const Icon(Icons.star, size: 13, color: Colors.amber),
-                    const SizedBox(width: 2),
-                    Text(
-                      (shop['rating_avg'] as num).toStringAsFixed(1),
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                    ),
-                  ]),
+                  Text(
+                    formatTzs(item['price'] as num),
+                    style: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13),
+                  ),
+                  if (shop != null) ...[
+                    const SizedBox(height: 2),
+                    Row(children: [
+                      const Icon(Icons.store_outlined, size: 11, color: AppColors.textSecondary),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          shop['name'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                        ),
+                      ),
+                    ]),
+                  ],
                 ],
+              ),
+            ),
+            // Add to cart
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    textStyle: const TextStyle(fontSize: 12),
+                  ),
+                  onPressed: () {
+                    final cart = ref.read(cartProvider.notifier);
+                    final shopId = shop?['id'] as String? ?? '';
+                    final existingShopId = cart.shopId;
+                    if (existingShopId != null && existingShopId != shopId) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('Clear cart first to add from a different shop.')),
+                      );
+                      return;
+                    }
+                    cart.addItem(CartItem(
+                      itemId: item['id'] as String,
+                      shopId: shopId,
+                      name: item['name'] as String,
+                      price: (item['price'] as num).toDouble(),
+                    ));
+                    showSuccess(context, 'Added to cart');
+                  },
+                  child: const Text('Add to cart'),
+                ),
               ),
             ),
           ],
@@ -188,11 +241,12 @@ class _PhotoPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
       color: AppColors.divider,
-      child: const Center(child: Icon(Icons.store, size: 40, color: AppColors.textSecondary)));
+      child: const Center(
+          child: Icon(Icons.image_outlined, size: 40, color: AppColors.textSecondary)));
 }
 
-class _ShopCardSkeleton extends StatelessWidget {
-  const _ShopCardSkeleton();
+class _ItemCardSkeleton extends StatelessWidget {
+  const _ItemCardSkeleton();
   @override
   Widget build(BuildContext context) => Shimmer.fromColors(
       baseColor: AppColors.divider,

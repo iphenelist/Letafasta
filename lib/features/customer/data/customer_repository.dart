@@ -10,6 +10,17 @@ class CustomerRepository {
     return List<Map<String, dynamic>>.from(await q.order('rating_avg', ascending: false));
   }
 
+  Future<List<Map<String, dynamic>>> fetchAllItems({String? category, String? query}) async {
+    var q = supabase
+        .from('items')
+        .select('*, shops!inner(id, name, is_open, category)')
+        .eq('is_available', true)
+        .eq('shops.is_open', true);
+    if (category != null && category.isNotEmpty) q = q.eq('shops.category', category);
+    if (query != null && query.isNotEmpty) q = q.ilike('name', '%$query%');
+    return List<Map<String, dynamic>>.from(await q.order('created_at', ascending: false));
+  }
+
   Future<Map<String, dynamic>?> fetchShop(String shopId) async {
     return supabase.from('shops').select().eq('id', shopId).maybeSingle();
   }
