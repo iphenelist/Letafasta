@@ -6,18 +6,20 @@
 create extension if not exists postgis;
 
 -- ── Enums ────────────────────────────────────────────────────
-create type user_role as enum ('customer', 'shop', 'driver');
-create type order_status as enum (
-  'placed',
-  'accepted',
-  'driver_assigned',
-  'picked_up',
-  'on_the_way',
-  'delivered',
-  'cancelled',
-  'rejected'
-);
-create type rating_target as enum ('shop', 'driver');
+do $$ begin
+  create type user_role as enum ('customer', 'shop', 'driver');
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create type order_status as enum (
+    'placed', 'accepted', 'driver_assigned', 'picked_up',
+    'on_the_way', 'delivered', 'cancelled', 'rejected'
+  );
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create type rating_target as enum ('shop', 'driver');
+exception when duplicate_object then null; end $$;
 
 -- ── profiles ─────────────────────────────────────────────────
 create table profiles (
