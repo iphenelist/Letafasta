@@ -198,13 +198,17 @@ class _ItemCard extends ConsumerWidget {
             ),
             // Add to cart
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
               child: SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
+                  label: const Text('Add to cart',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    textStyle: const TextStyle(fontSize: 12),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: () {
                     final cart = ref.read(cartProvider.notifier);
@@ -225,7 +229,6 @@ class _ItemCard extends ConsumerWidget {
                     ));
                     showSuccess(context, 'Added to cart');
                   },
-                  child: const Text('Add to cart'),
                 ),
               ),
             ),
