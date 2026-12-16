@@ -39,8 +39,7 @@ class _AuthNotifier extends ChangeNotifier {
   _AuthNotifier(Ref ref) {
     ref.listen<AsyncValue<AuthState>>(authStateProvider, (_, next) {
       next.whenData((state) {
-        if (state.event == AuthChangeEvent.signedOut ||
-            state.event == AuthChangeEvent.signedIn) {
+        if (state.event == AuthChangeEvent.signedOut) {
           Future.delayed(const Duration(milliseconds: 400), () {
             if (!_disposed) notifyListeners();
           });
