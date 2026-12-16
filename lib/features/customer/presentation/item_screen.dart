@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../data/customer_repository.dart';
 import '../domain/cart_provider.dart';
@@ -10,6 +11,71 @@ import '../../../core/utils/snackbar.dart';
 
 final _itemProvider = FutureProvider.autoDispose.family<Map<String, dynamic>?, String>(
     (ref, id) => ref.read(customerRepoProvider).fetchItem(id));
+
+Future<void> _showRateDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required String shopId,
+  required String shopName,
+}) async {
+  int selected = 0;
+  final commentCtrl = TextEditingController();
+
+  await showDialog<void>(
+    context: context,
+    builder: (dlgCtx) => StatefulBuilder(
+      builder: (_, setState) => AlertDialog(
+        title: Text('Rate $shopName'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(5, (i) => IconButton(
+                icon: Icon(
+                  i < selected ? Icons.star : Icons.star_border,
+                  color: Colors.amber,
+                  size: 32,
+                ),
+                onPressed: () => setState(() => selected = i + 1),
+              )),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: commentCtrl,
+              decoration: const InputDecoration(hintText: 'Comment (optional)'),
+              maxLines: 2,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dlgCtx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: selected == 0 ? null : () async {
+              Navigator.pop(dlgCtx);
+              try {
+                await ref.read(customerRepoProvider).submitRating(
+                  targetType: 'shop',
+                  targetId: shopId,
+                  stars: selected,
+                  comment: commentCtrl.text.trim().isNotEmpty ? commentCtrl.text.trim() : null,
+                );
+                if (context.mounted) showSuccess(context, 'Thanks for your rating!');
+              } catch (e) {
+                if (context.mounted) showError(context, e.toString());
+              }
+            },
+            child: const Text('Submit'),
+          ),
+        ],
+      ),
+    ),
+  );
+  commentCtrl.dispose();
+}
 
 class ItemScreen extends ConsumerWidget {
   final String itemId;
@@ -61,13 +127,38 @@ class ItemScreen extends ConsumerWidget {
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                     color: AppColors.primary, fontWeight: FontWeight.w600)),
                             if (shop != null) ...[
-                              const SizedBox(height: 8),
-                              Row(children: [
-                                const Icon(Icons.store_outlined, size: 16, color: AppColors.textSecondary),
-                                const SizedBox(width: 4),
-                                Text(shop['name'] as String,
-                                    style: const TextStyle(color: AppColors.textSecondary)),
-                              ]),
+                              const SizedBox(height: 12),
+                              const Divider(),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  const Icon(Icons.store_outlined, size: 18, color: AppColors.primary),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: GestureDetector(
+                                      onTap: () => context.push('/customer/shop/${shop['id']}'),
+                                      child: Text(
+                                        shop['name'] as String,
+                                        style: const TextStyle(
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.w600,
+                                          decoration: TextDecoration.underline,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton.icon(
+                                    icon: const Icon(Icons.star_outline, size: 18),
+                                    label: const Text('Rate shop'),
+                                    onPressed: () => _showRateDialog(
+                                      context, ref,
+                                      shopId: shop['id'] as String,
+                                      shopName: shop['name'] as String,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Divider(),
                             ],
                             if ((item['description'] as String?)?.isNotEmpty == true) ...[
                               const SizedBox(height: 16),

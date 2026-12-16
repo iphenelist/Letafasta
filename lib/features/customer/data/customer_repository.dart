@@ -115,7 +115,7 @@ class CustomerRepository {
   }
 
   Future<void> submitRating({
-    required String orderId,
+    String? orderId,
     required String targetType,
     required String targetId,
     required int stars,
@@ -123,7 +123,7 @@ class CustomerRepository {
   }) async {
     final uid = supabase.auth.currentUser!.id;
     await supabase.from('ratings').insert({
-      'order_id': orderId,
+      if (orderId != null) 'order_id': orderId,
       'rater_id': uid,
       'target_type': targetType,
       'target_id': targetId,
