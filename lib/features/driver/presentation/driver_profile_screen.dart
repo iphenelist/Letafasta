@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/driver_repository.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/snackbar.dart';
@@ -116,6 +117,44 @@ class _DriverProfileScreenState extends ConsumerState<DriverProfileScreen> {
                 await supabase.auth.signOut();
               },
               child: const Text('Sign out', style: TextStyle(color: AppColors.error)),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+              label: const Text('Delete account', style: TextStyle(color: Colors.red)),
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.red)),
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (dlgCtx) => AlertDialog(
+                    title: const Text('Delete account?'),
+                    content: const Text(
+                      'Your personal information will be removed immediately. '
+                      'Your delivery history is retained for legal and audit purposes. '
+                      'This cannot be undone.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dlgCtx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                        onPressed: () => Navigator.pop(dlgCtx, true),
+                        child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true && mounted) {
+                  try {
+                    await supabase.rpc('delete_my_account');
+                    await ref.read(authRepoProvider).signOut();
+                  } catch (e) {
+                    if (mounted) showError(context, e.toString());
+                  }
+                }
+              },
             ),
           ],
         ),

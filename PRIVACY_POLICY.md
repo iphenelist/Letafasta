@@ -50,7 +50,7 @@ You have the right to withdraw consent at any time without affecting the lawfuln
 
 ### 3.2 Data Collected Automatically
 
-- **Location data** — Customers provide a delivery address at checkout. Drivers share live location during active deliveries only. Location is **not** collected in the background.
+- **Location data** — Customers provide a delivery address at checkout. Drivers share live location (updated every 10 seconds) while they are set to **online** in the App; this stops automatically when the driver goes offline. Location is **not** collected in the background when the App is closed.
 - **Device data** — OS version and device model, used for debugging.
 - **Usage data** — App navigation and feature usage, used to improve the user experience.
 

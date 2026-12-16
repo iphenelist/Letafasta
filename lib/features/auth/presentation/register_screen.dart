@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
@@ -21,9 +23,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _emailCtrl   = TextEditingController();
   final _passCtrl    = TextEditingController();
   final _confirmCtrl = TextEditingController();
-  String _role   = 'customer';
-  bool _loading  = false;
-  bool _showPass = false;
+  String _role      = 'customer';
+  bool _loading     = false;
+  bool _showPass    = false;
+  bool _consentGiven = false;
+
+  static const _tosUrl     = 'https://github.com/iphenelist/Letafasta/blob/develop/TERMS_OF_SERVICE.md';
+  static const _privacyUrl = 'https://github.com/iphenelist/Letafasta/blob/develop/PRIVACY_POLICY.md';
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
 
   static const _roles = [
     ('customer', 'Customer',     Icons.shopping_bag_outlined),
@@ -197,8 +208,52 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     )),
                 const SizedBox(height: 24),
 
+                // Consent checkbox — PDPA 2022 explicit consent
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Checkbox(
+                      value: _consentGiven,
+                      activeColor: AppColors.primary,
+                      onChanged: (v) => setState(() => _consentGiven = v ?? false),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text.rich(
+                          TextSpan(
+                            style: Theme.of(context).textTheme.bodySmall,
+                            children: [
+                              const TextSpan(text: 'I am 18 years or older and I agree to the '),
+                              TextSpan(
+                                text: 'Terms of Service',
+                                style: const TextStyle(
+                                    color: AppColors.primary,
+                                    decoration: TextDecoration.underline),
+                                recognizer: TapGestureRecognizer()
+                                  ..onTap = () => _openUrl(_tosUrl),
+                              ),
+                              const TextSpan(text: ' and '),
+                              TextSpan(
+                                text: 'Privacy Policy',
+                                style: const TextStyle(
+                                    color: AppColors.primary,
+                                    decoration: TextDecoration.underline),
+                                recognizer: TapGestureRecognizer()
+                                  ..onTap = () => _openUrl(_privacyUrl),
+                              ),
+                              const TextSpan(text: '.'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
                 ElevatedButton(
-                  onPressed: _loading ? null : _register,
+                  onPressed: _loading ? null : (!_consentGiven ? () => showError(context, 'Please accept the Terms of Service and Privacy Policy to continue.') : _register),
                   child: _loading
                       ? const SizedBox.square(
                           dimension: 20,

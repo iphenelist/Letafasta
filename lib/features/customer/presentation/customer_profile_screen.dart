@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/snackbar.dart';
 import '../../auth/data/auth_repository.dart';
 
 class CustomerProfileScreen extends ConsumerWidget {
@@ -96,8 +98,42 @@ class CustomerProfileScreen extends ConsumerWidget {
                 );
                 if (confirm == true) {
                   await ref.read(authRepoProvider).signOut();
-                  // Navigation to /login is handled by the root auth listener
-                  // in LetafastaApp — no context.go() needed here.
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+              title: const Text('Delete account', style: TextStyle(color: Colors.red)),
+              onTap: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (dlgCtx) => AlertDialog(
+                    title: const Text('Delete account?'),
+                    content: const Text(
+                      'Your personal information will be removed immediately. '
+                      'Your order history is retained for legal and audit purposes. '
+                      'This cannot be undone.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dlgCtx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                        onPressed: () => Navigator.pop(dlgCtx, true),
+                        child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true) {
+                  try {
+                    await supabase.rpc('delete_my_account');
+                    await ref.read(authRepoProvider).signOut();
+                  } catch (e) {
+                    if (context.mounted) showError(context, e.toString());
+                  }
                 }
               },
             ),

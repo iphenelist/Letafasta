@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../data/shop_repository.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/snackbar.dart';
 
@@ -221,6 +222,42 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
               leading: const Icon(Icons.logout, color: Colors.red),
               title: const Text('Log out', style: TextStyle(color: Colors.red)),
               onTap: _logout,
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+              title: const Text('Delete account', style: TextStyle(color: Colors.red)),
+              onTap: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (dlgCtx) => AlertDialog(
+                    title: const Text('Delete account?'),
+                    content: const Text(
+                      'Your personal information will be removed immediately. '
+                      'Your shop, items, and order history are retained for legal and audit purposes. '
+                      'This cannot be undone.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dlgCtx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                        onPressed: () => Navigator.pop(dlgCtx, true),
+                        child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true) {
+                  try {
+                    await supabase.rpc('delete_my_account');
+                    await ref.read(authRepoProvider).signOut();
+                  } catch (e) {
+                    if (mounted) showError(context, e.toString());
+                  }
+                }
+              },
             ),
           ],
         ),
