@@ -162,6 +162,13 @@ Pull requests are welcome. For major changes please open an issue first to discu
 
 ---
 
+## Legal
+
+- [Privacy Policy](PRIVACY_POLICY.md)
+- [Terms of Service](TERMS_OF_SERVICE.md)
+
+---
+
 ## License
 
 MIT © Letafasta
