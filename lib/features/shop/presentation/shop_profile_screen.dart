@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../data/shop_repository.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/snackbar.dart';
 
@@ -86,9 +87,40 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
     }
   }
 
+  String _initials(String name) {
+    if (name.isEmpty || name == '—') return '?';
+    final parts = name.trim().split(' ');
+    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    return parts[0][0].toUpperCase();
+  }
+
+  Future<void> _logout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        title: const Text('Log out?'),
+        content: const Text('You will need to sign in again.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dlgCtx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dlgCtx, true),
+            child: const Text('Log out', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await ref.read(authRepoProvider).signOut();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_initialised) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final profileAsync = ref.watch(currentProfileProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Shop profile')),
       body: SingleChildScrollView(
@@ -96,6 +128,37 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // User account section
+            profileAsync.whenData((profile) {
+              final name = profile?['full_name'] as String? ?? '—';
+              final email = ref.watch(authStateProvider).value?.session?.user.email ?? '—';
+              final initials = _initials(name);
+              return Column(
+                children: [
+                  Center(
+                    child: CircleAvatar(
+                      radius: 36,
+                      backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                      child: Text(initials,
+                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(child: Text(name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+                  Center(child: Text(email, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary))),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    leading: const Icon(Icons.logout, color: Colors.red),
+                    title: const Text('Log out', style: TextStyle(color: Colors.red)),
+                    onTap: _logout,
+                  ),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                ],
+              );
+            }).value ?? const SizedBox.shrink(),
+            Text('Shop details', style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 12),
             // Photo picker
             GestureDetector(
               onTap: () async {
