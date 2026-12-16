@@ -28,6 +28,7 @@ class CustomerShell extends ConsumerWidget {
           ),
           const BottomNavigationBarItem(icon: Icon(Icons.receipt_long_outlined), label: 'Orders'),
           const BottomNavigationBarItem(icon: Icon(Icons.notifications_outlined), label: 'Alerts'),
+          const BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Profile'),
         ],
       ),
     );

@@ -15,7 +15,6 @@
 
     <application
         android:label="Letafasta"
-        android:label="letafasta_flutter"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

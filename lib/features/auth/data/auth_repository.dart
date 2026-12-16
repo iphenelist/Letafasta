@@ -3,8 +3,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/supabase/supabase_client.dart';
 
-// ── providers ────────────────────────────────────────────────
-
 final authStateProvider = StreamProvider<AuthState>((ref) {
   return supabase.auth.onAuthStateChange;
 });
@@ -13,33 +11,35 @@ final currentProfileProvider = FutureProvider<Map<String, dynamic>?>((ref) async
   ref.watch(authStateProvider);
   final uid = supabase.auth.currentUser?.id;
   if (uid == null) return null;
-  final row = await supabase.from('profiles').select().eq('id', uid).maybeSingle();
-  return row;
+  return supabase.from('profiles').select().eq('id', uid).maybeSingle();
 });
 
-// ── repository ────────────────────────────────────────────────
-
 class AuthRepository {
-  Future<void> signInWithPhone(String phone) async {
-    await supabase.auth.signInWithOtp(phone: phone);
+  Future<void> signIn({required String email, required String password}) async {
+    await supabase.auth.signInWithPassword(email: email, password: password);
   }
 
-  Future<void> verifyOtp({required String phone, required String token}) async {
-    await supabase.auth.verifyOTP(phone: phone, token: token, type: OtpType.sms);
-  }
-
-  Future<void> createProfile({
+  Future<bool> signUp({
+    required String email,
+    required String password,
     required String fullName,
     required String role,
     String? phone,
   }) async {
-    final uid = supabase.auth.currentUser!.id;
-    await supabase.from('profiles').upsert({
-      'id': uid,
-      'full_name': fullName,
-      'role': role,
-      'phone': phone,
-    });
+    // Pass profile data as metadata — a DB trigger creates the profiles row
+    // automatically on insert into auth.users, so this works even when
+    // email confirmation is required (no active session yet).
+    final res = await supabase.auth.signUp(
+      email: email,
+      password: password,
+      data: {
+        'full_name': fullName,
+        'role': role,
+        'phone': phone ?? '',
+      },
+    );
+    if (res.user == null) return false;
+    return res.session != null; // false = email confirmation required
   }
 
   Future<void> signOut() async => supabase.auth.signOut();

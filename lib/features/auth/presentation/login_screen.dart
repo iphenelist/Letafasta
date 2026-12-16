@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/auth_repository.dart';
@@ -14,24 +15,37 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _phoneCtrl = TextEditingController();
-  bool _loading = false;
+  final _formKey  = GlobalKey<FormState>();
+  final _emailCtrl    = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  bool _loading  = false;
+  bool _showPass = false;
 
   @override
   void dispose() {
-    _phoneCtrl.dispose();
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
-    final phone = _phoneCtrl.text.trim();
-    if (phone.isEmpty) return;
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await ref.read(authRepoProvider).signInWithPhone(phone);
-      if (mounted) context.push('/otp', extra: phone);
+      await ref.read(authRepoProvider).signIn(
+        email: _emailCtrl.text.trim(),
+        password: _passwordCtrl.text,
+      );
+      if (!mounted) return;
+      final profile = await ref.read(currentProfileProvider.future);
+      if (!mounted) return;
+      switch (profile?['role'] as String?) {
+        case 'shop':   context.go('/shop'); break;
+        case 'driver': context.go('/driver'); break;
+        default:       context.go('/customer');
+      }
     } catch (e) {
-      if (mounted) showError(context, e.toString());
+      if (mounted) showError(context, 'Invalid email or password.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -41,40 +55,89 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 48),
-              Text('Letafasta',
-                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                      color: AppColors.primary, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              Text('Delivery marketplace for Tanzania',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: AppColors.textSecondary)),
-              const SizedBox(height: 48),
-              Text('Phone number', style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  hintText: '+255 7XX XXX XXX',
-                  prefixIcon: Icon(Icons.phone_outlined),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 32),
+                Center(
+                  child: SvgPicture.asset('assets/images/logo.svg', height: 70),
                 ),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _loading ? null : _send,
-                child: _loading
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('Send verification code'),
-              ),
-            ],
+                const SizedBox(height: 40),
+                Text('Welcome back',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text('Sign in to your account',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary)),
+                const SizedBox(height: 32),
+
+                // Email
+                Text('Email', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    hintText: 'you@example.com',
+                    prefixIcon: Icon(Icons.email_outlined),
+                  ),
+                  validator: (v) =>
+                      v == null || !v.contains('@') ? 'Enter a valid email' : null,
+                ),
+                const SizedBox(height: 20),
+
+                // Password
+                Text('Password', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _passwordCtrl,
+                  obscureText: !_showPass,
+                  decoration: InputDecoration(
+                    hintText: '••••••••',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      icon: Icon(_showPass
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined),
+                      onPressed: () => setState(() => _showPass = !_showPass),
+                    ),
+                  ),
+                  validator: (v) =>
+                      v == null || v.length < 6 ? 'At least 6 characters' : null,
+                ),
+                const SizedBox(height: 32),
+
+                ElevatedButton(
+                  onPressed: _loading ? null : _login,
+                  child: _loading
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Text('Log in'),
+                ),
+                const SizedBox(height: 20),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text("Don't have an account?",
+                        style: Theme.of(context).textTheme.bodyMedium),
+                    TextButton(
+                      onPressed: () => context.push('/register'),
+                      child: Text('Register',
+                          style: TextStyle(color: AppColors.primary,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

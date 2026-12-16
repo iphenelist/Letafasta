@@ -4,9 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/auth/data/auth_repository.dart';
+import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
-import '../../features/auth/presentation/otp_screen.dart';
-import '../../features/auth/presentation/create_profile_screen.dart';
+import '../../features/auth/presentation/register_screen.dart';
 import '../../features/customer/presentation/customer_shell.dart';
 import '../../features/customer/presentation/home_screen.dart';
 import '../../features/customer/presentation/shop_screen.dart';
@@ -26,38 +26,61 @@ import '../../features/driver/presentation/driver_jobs_screen.dart';
 import '../../features/driver/presentation/driver_active_screen.dart';
 import '../../features/driver/presentation/driver_earnings_screen.dart';
 import '../../features/driver/presentation/driver_profile_screen.dart';
+import '../../features/customer/presentation/customer_profile_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
-final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authStateProvider);
+// Notifies GoRouter to re-run redirect after a short delay so any in-flight
+// dialog/route animations have finished before we touch the navigator.
+class _AuthNotifier extends ChangeNotifier {
+  bool _disposed = false;
 
-  ref.watch(authStateProvider);
-  return GoRouter(
+  _AuthNotifier(Ref ref) {
+    ref.listen<AsyncValue<AuthState>>(authStateProvider, (_, next) {
+      next.whenData((state) {
+        if (state.event == AuthChangeEvent.signedOut ||
+            state.event == AuthChangeEvent.signedIn) {
+          Future.delayed(const Duration(milliseconds: 400), () {
+            if (!_disposed) notifyListeners();
+          });
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final authNotifier = _AuthNotifier(ref);
+  final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/login',
+    refreshListenable: authNotifier,
+    initialLocation: '/splash',
     redirect: (context, state) {
+      final loc = state.matchedLocation;
+      // Splash handles its own navigation — never redirect away from it
+      if (loc == '/splash') return null;
+
       final session = Supabase.instance.client.auth.currentSession;
       final isAuth = session != null;
-      final isLoginPath = state.matchedLocation.startsWith('/login') ||
-          state.matchedLocation.startsWith('/otp') ||
-          state.matchedLocation.startsWith('/create-profile');
+      final isLoginPath = loc.startsWith('/login') ||
+          loc.startsWith('/register');
 
       if (!isAuth && !isLoginPath) return '/login';
-      if (isAuth && isLoginPath && !state.matchedLocation.startsWith('/create-profile')) {
-        return _roleHome(ref);
-      }
+      if (isAuth && isLoginPath) return _roleHome(ref);
       return null;
     },
     routes: [
       // ── Auth ──────────────────────────────────────────
-      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(path: '/otp', builder: (_, state) {
-        final phone = state.extra as String;
-        return OtpScreen(phone: phone);
-      }),
-      GoRoute(path: '/create-profile', builder: (_, __) => const CreateProfileScreen()),
+      GoRoute(path: '/splash',   builder: (_, __) => const SplashScreen()),
+      GoRoute(path: '/login',    builder: (_, __) => const LoginScreen()),
+      GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
 
       // ── Customer shell ────────────────────────────────
       StatefulShellRoute.indexedStack(
@@ -91,6 +114,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/customer/notifications', builder: (_, __) => const NotificationsScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/customer/profile', builder: (_, __) => const CustomerProfileScreen()),
           ]),
         ],
       ),
@@ -138,12 +164,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(() {
+    authNotifier.dispose();
+    router.dispose();
+  });
+  return router;
 });
 
 String _roleHome(Ref ref) {
   final profile = ref.read(currentProfileProvider).value;
-  if (profile == null) return '/create-profile';
-  switch (profile['role'] as String?) {
+  switch (profile?['role'] as String?) {
     case 'shop':   return '/shop';
     case 'driver': return '/driver';
     default:       return '/customer';

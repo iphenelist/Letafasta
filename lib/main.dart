@@ -13,8 +13,13 @@ Future<void> _fcmBackgroundHandler(RemoteMessage message) async {}
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initSupabase();
-  await Firebase.initializeApp();
-  FirebaseMessaging.onBackgroundMessage(_fcmBackgroundHandler);
+  try {
+    await Firebase.initializeApp();
+    FirebaseMessaging.onBackgroundMessage(_fcmBackgroundHandler);
+  } catch (_) {
+    // Firebase not configured yet — push notifications disabled until
+    // google-services.json (Android) / GoogleService-Info.plist (iOS) are added.
+  }
   runApp(const ProviderScope(child: LetafastaApp()));
 }
 
